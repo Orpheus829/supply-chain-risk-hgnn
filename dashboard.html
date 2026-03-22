@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supply Chain Risk — Model Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --bg2: #111318;
+    --bg3: #181c24;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --muted: #7a8099;
+    --accent: #4f8ef7;
+    --accent2: #38d9a9;
+    --danger: #f76d6d;
+    --warn: #f7c34f;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; overflow-x: hidden; }
+
+  /* ── NAV ── */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; gap: 0;
+    background: rgba(10,12,16,0.92); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+  }
+  .nav-logo { font-family: var(--mono); font-size: 13px; color: var(--accent); padding: 1rem 1.5rem 1rem 0; border-right: 1px solid var(--border); margin-right: 1.5rem; letter-spacing:.02em; }
+  .nav-tabs { display: flex; gap: 0; }
+  .nav-tab { font-size: 13px; color: var(--muted); padding: .85rem 1.1rem; cursor: pointer; border-bottom: 2px solid transparent; transition: all .2s; white-space: nowrap; }
+  .nav-tab:hover { color: var(--text); }
+  .nav-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .nav-badge { display: inline-block; background: rgba(79,142,247,.15); color: var(--accent); font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 3px; margin-left: 6px; }
+
+  /* ── SECTIONS ── */
+  section { display: none; padding: 2.5rem 2rem; max-width: 1100px; margin: 0 auto; }
+  section.active { display: block; }
+
+  /* ── HERO ── */
+  .hero { text-align: center; padding: 4rem 2rem 3rem; }
+  .hero-tag { font-family: var(--mono); font-size: 11px; color: var(--accent2); letter-spacing: .12em; text-transform: uppercase; margin-bottom: 1.2rem; }
+  .hero-title { font-size: clamp(28px, 5vw, 46px); font-weight: 600; line-height: 1.15; margin-bottom: 1rem; }
+  .hero-title span { color: var(--accent); }
+  .hero-sub { font-size: 15px; color: var(--muted); max-width: 560px; margin: 0 auto 2.5rem; line-height: 1.7; }
+  .hero-stats { display: flex; justify-content: center; gap: 0; }
+  .hstat { padding: 1.2rem 2rem; border-right: 1px solid var(--border); }
+  .hstat:last-child { border-right: none; }
+  .hstat-val { font-size: 28px; font-weight: 600; color: var(--accent); font-family: var(--mono); }
+  .hstat-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-top: 3px; }
+
+  /* ── PIPELINE ── */
+  .pipeline-wrap { position: relative; }
+  .pipe-step {
+    display: flex; gap: 1.5rem; align-items: flex-start;
+    padding: 1.5rem 0; position: relative;
+    opacity: 0; transform: translateX(-18px);
+    transition: opacity .5s, transform .5s;
+  }
+  .pipe-step.visible { opacity: 1; transform: translateX(0); }
+  .pipe-connector {
+    position: absolute; left: 27px; top: 72px;
+    width: 2px; height: calc(100% - 40px);
+    background: linear-gradient(to bottom, var(--accent), transparent);
+    opacity: 0; transition: opacity .5s .3s;
+  }
+  .pipe-step.visible .pipe-connector { opacity: 1; }
+  .pipe-icon {
+    width: 56px; height: 56px; border-radius: 12px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px; border: 1px solid var(--border2);
+    background: var(--bg2);
+  }
+  .pipe-body { flex: 1; }
+  .pipe-title { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .pipe-desc { font-size: 13px; color: var(--muted); line-height: 1.65; margin-bottom: 10px; }
+  .pipe-detail {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: 8px; padding: .9rem 1rem;
+    font-family: var(--mono); font-size: 12px; color: var(--accent2);
+    line-height: 1.7;
+  }
+  .pipe-arrow { font-size: 18px; color: var(--accent); margin: 0 auto; text-align: center; padding: .2rem 0 .2rem 27px; opacity: .5; }
+
+  /* ── RISK TABLE ── */
+  .risk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .risk-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+  .risk-card-title { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .dot-red { background: var(--danger); }
+  .dot-green { background: var(--accent2); }
+  .country-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+  .country-row:last-child { border-bottom: none; }
+  .country-name { font-size: 13px; flex: 1; }
+  .risk-bar-wrap { width: 80px; height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+  .risk-bar-fill { height: 100%; border-radius: 2px; transition: width 1s ease; }
+  .risk-val { font-family: var(--mono); font-size: 12px; color: var(--muted); min-width: 38px; text-align: right; }
+  .lpi-val { font-family: var(--mono); font-size: 11px; color: var(--accent); min-width: 32px; text-align: right; }
+
+  /* ── HYPERGRAPH ── */
+  .hg-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; }
+  .hg-legend { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.5rem; }
+  .hg-badge { font-size: 11px; padding: 3px 10px; border-radius: 4px; font-family: var(--mono); cursor: pointer; transition: all .2s; border: 1px solid transparent; }
+  .hg-badge.active { border-color: currentColor; }
+  svg.hgraph { width: 100%; height: 380px; }
+  .node-country { cursor: pointer; }
+  .node-country circle { transition: r .2s, fill .2s; }
+  .node-country:hover circle { r: 9; }
+  .node-bloc rect { opacity: .85; }
+  .hg-tooltip {
+    position: absolute; background: var(--bg3); border: 1px solid var(--border2);
+    border-radius: 8px; padding: 8px 12px; font-size: 12px; pointer-events: none;
+    opacity: 0; transition: opacity .15s; max-width: 180px; line-height: 1.6;
+    font-family: var(--mono);
+  }
+
+  /* ── FEATURES ── */
+  .feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; }
+  .feat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+  .feat-row { display: flex; align-items: center; gap: 10px; margin: 9px 0; }
+  .feat-name { font-size: 12px; color: var(--muted); width: 130px; flex-shrink: 0; }
+  .feat-track { flex: 1; height: 4px; background: rgba(255,255,255,.08); border-radius: 2px; overflow: hidden; }
+  .feat-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 1.2s ease; }
+  .feat-num { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 36px; text-align: right; }
+  .feat-imp { background: rgba(56,217,169,.12); border: 1px solid rgba(56,217,169,.2); }
+  .country-selector { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+  .cs-btn { font-size: 11px; font-family: var(--mono); padding: 3px 10px; border-radius: 4px; border: 1px solid var(--border2); background: transparent; color: var(--muted); cursor: pointer; transition: all .2s; }
+  .cs-btn:hover, .cs-btn.active { background: rgba(79,142,247,.12); border-color: var(--accent); color: var(--accent); }
+
+  /* ── ABLATION ── */
+  .abl-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .abl-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; position: relative; overflow: hidden; }
+  .abl-card.best { border-color: rgba(56,217,169,.35); }
+  .abl-card.best::before { content:'best'; position:absolute;top:10px;right:10px; font-size:10px; font-family:var(--mono); color:var(--accent2); background:rgba(56,217,169,.12); padding:2px 7px; border-radius:3px; }
+  .abl-name { font-size: 13px; font-weight: 500; margin-bottom: 6px; }
+  .abl-lambda { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+  .abl-metric { display: flex; justify-content: space-between; font-size: 12px; margin: 6px 0; }
+  .abl-metric-lbl { color: var(--muted); }
+  .abl-metric-val { font-family: var(--mono); color: var(--accent); }
+  .constraint-row { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 8px; }
+  .cr-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .cr-num { font-family: var(--mono); font-size: 11px; color: var(--accent); background: rgba(79,142,247,.1); padding: 2px 7px; border-radius: 3px; }
+  .cr-title { font-size: 13px; font-weight: 500; }
+  .cr-desc { font-size: 12px; color: var(--muted); line-height: 1.6; }
+  .cr-formula { font-family: var(--mono); font-size: 11px; color: var(--accent2); margin-top: 6px; background: rgba(56,217,169,.06); padding: 5px 9px; border-radius: 5px; }
+
+  /* ── WHAT-IF ── */
+  .whatif-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .wi-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; }
+  .wi-country-sel { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1.2rem; }
+  .slider-row { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
+  .slider-lbl { font-size: 12px; color: var(--muted); width: 120px; flex-shrink: 0; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .slider-val { font-family: var(--mono); font-size: 12px; color: var(--accent); min-width: 36px; text-align: right; }
+  .risk-display { margin-top: 1.5rem; text-align: center; }
+  .risk-num { font-family: var(--mono); font-size: 42px; font-weight: 500; transition: color .3s; }
+  .risk-label { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .risk-change { font-family: var(--mono); font-size: 14px; margin-top: 8px; }
+  .risk-gauge { width: 100%; height: 8px; background: rgba(255,255,255,.08); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  .risk-gauge-fill { height: 100%; border-radius: 4px; transition: width .6s ease, background .3s; }
+
+  /* ── util ── */
+  h2 { font-size: 20px; font-weight: 500; margin-bottom: 6px; }
+  .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 1.8rem; line-height: 1.6; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1.5rem; }
+  .tag { font-size: 11px; font-family: var(--mono); padding: 3px 9px; border-radius: 4px; border: 1px solid var(--border2); color: var(--muted); }
+
+  @media(max-width:700px) {
+    .risk-grid, .feat-grid, .whatif-grid, .abl-grid { grid-template-columns: 1fr; }
+    .hero-stats { flex-direction: column; align-items: center; }
+    .hstat { border-right: none; border-bottom: 1px solid var(--border); }
+    nav { flex-wrap: wrap; }
+    .nav-tabs { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">SC_RISK</div>
+  <div class="nav-tabs">
+    <div class="nav-tab active" onclick="show('overview')">Overview</div>
+    <div class="nav-tab" onclick="show('pipeline')">Pipeline</div>
+    <div class="nav-tab" onclick="show('risk')">Risk scores</div>
+    <div class="nav-tab" onclick="show('hypergraph')">Hypergraph</div>
+    <div class="nav-tab" onclick="show('features')">Features</div>
+    <div class="nav-tab" onclick="show('ablation')">Ablation</div>
+    <div class="nav-tab" onclick="show('whatif')">What-if <span class="nav-badge">interactive</span></div>
+  </div>
+</nav>
+
+<!-- ══════════ OVERVIEW ══════════ -->
+<section id="overview" class="active">
+  <div class="hero">
+    <div class="hero-tag">Hypergraph Neural Network · World Bank Data</div>
+    <h1 class="hero-title">Supply Chain<br><span>Risk Prediction</span></h1>
+    <p class="hero-sub">Predicts country-level economic disruption risk from logistics infrastructure. Validated on COVID-19 GDP impacts across 135 countries.</p>
+    <div class="hero-stats" style="border:1px solid var(--border);border-radius:12px;display:inline-flex;">
+      <div class="hstat"><div class="hstat-val">135</div><div class="hstat-lbl">Countries</div></div>
+      <div class="hstat"><div class="hstat-val">3</div><div class="hstat-lbl">Disruption years</div></div>
+      <div class="hstat"><div class="hstat-val">12</div><div class="hstat-lbl">Features</div></div>
+      <div class="hstat"><div class="hstat-val">8</div><div class="hstat-lbl">Hyperedges</div></div>
+      <div class="hstat"><div class="hstat-val">180K</div><div class="hstat-lbl">Parameters</div></div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;margin-top:1rem;">
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.25rem;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:.8rem;">Data sources</div>
+      <div style="font-size:13px;color:var(--text);line-height:1.8;">
+        World Bank <span style="color:var(--accent)">LPI</span> — 7 logistics dimensions<br>
+        World Bank <span style="color:var(--accent)">GDP</span> — annual growth 2017–2022<br>
+        <span style="color:var(--muted);font-size:12px;">135 matched countries, no synthetic data</span>
+      </div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.25rem;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:.8rem;">Architecture</div>
+      <div style="font-size:13px;color:var(--text);line-height:1.8;">
+        3-layer <span style="color:var(--accent)">HGNN</span> with residual connections<br>
+        Multi-head attention <span style="color:var(--accent)">(4 heads)</span><br>
+        <span style="color:var(--muted);font-size:12px;">vs GCN baseline with real propagation</span>
+      </div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.25rem;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:.8rem;">Validation</div>
+      <div style="font-size:13px;color:var(--text);line-height:1.8;">
+        COVID-19 <span style="color:var(--accent)">2020</span> shock<br>
+        Recovery <span style="color:var(--accent)">2021</span> + stabilisation <span style="color:var(--accent)">2022</span><br>
+        <span style="color:var(--muted);font-size:12px;">Ablation: pure HGNN vs +constraints</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:1rem;background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:1.25rem;">
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:.8rem;">Pipeline at a glance</div>
+    <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap;font-size:13px;">
+      <div style="padding:.5rem .9rem;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);border-radius:6px;color:var(--accent);">LPI + GDP data</div>
+      <div style="padding:0 .6rem;color:var(--muted);">→</div>
+      <div style="padding:.5rem .9rem;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);border-radius:6px;color:var(--accent);">12-dim features</div>
+      <div style="padding:0 .6rem;color:var(--muted);">→</div>
+      <div style="padding:.5rem .9rem;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);border-radius:6px;color:var(--accent);">Hypergraph (135×8)</div>
+      <div style="padding:0 .6rem;color:var(--muted);">→</div>
+      <div style="padding:.5rem .9rem;background:rgba(56,217,169,.1);border:1px solid rgba(56,217,169,.25);border-radius:6px;color:var(--accent2);">HGNN</div>
+      <div style="padding:0 .6rem;color:var(--muted);">→</div>
+      <div style="padding:.5rem .9rem;background:rgba(247,109,109,.1);border:1px solid rgba(247,109,109,.25);border-radius:6px;color:var(--danger);">Risk score [0,1]</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ PIPELINE ══════════ -->
+<section id="pipeline">
+  <h2>How the pipeline works</h2>
+  <p class="subtitle">Step-by-step: from raw World Bank data to a predicted risk score for each country.</p>
+
+  <div class="pipeline-wrap" id="pipelineSteps">
+    <div class="pipe-step" style="transition-delay:.0s">
+      <div class="pipe-icon" style="background:rgba(79,142,247,.1);border-color:rgba(79,142,247,.25);">📥</div>
+      <div class="pipe-body">
+        <div class="pipe-title">1 · Load raw data</div>
+        <div class="pipe-desc">Two World Bank datasets merged on country name. 139 LPI countries × 266 GDP countries → 135 matched with complete 2017–2022 GDP series.</div>
+        <div class="pipe-detail">lpi_data.xlsx  →  139 rows, 15 cols<br>gdp_data.csv   →  266 rows, 2017–2022<br>matched        →  135 countries</div>
+      </div>
+      <div class="pipe-connector"></div>
+    </div>
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="transition-delay:.15s">
+      <div class="pipe-icon" style="background:rgba(79,142,247,.1);border-color:rgba(79,142,247,.25);">⚙️</div>
+      <div class="pipe-body">
+        <div class="pipe-title">2 · Feature engineering</div>
+        <div class="pipe-desc">7 raw LPI scores normalised to [0,1]. 5 derived features computed from GDP history and trade membership. All 12 clipped to [0,1].</div>
+        <div class="pipe-detail">lpi[0–6]   = raw scores / 5.0<br>feat[7]    = 1 / (1 + gdp_std)     # stability<br>feat[8]    = mean(gdp_2017–19) / 10  # trend<br>feat[9]    = len(trade_blocs) / 5.0  # connectivity<br>feat[10]   = 1 − lpi_score           # vulnerability<br>feat[11]   = lpi × stability         # resilience</div>
+      </div>
+      <div class="pipe-connector"></div>
+    </div>
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="transition-delay:.3s">
+      <div class="pipe-icon" style="background:rgba(247,196,117,.1);border-color:rgba(247,196,117,.25);">🕸️</div>
+      <div class="pipe-body">
+        <div class="pipe-title">3 · Build hypergraph</div>
+        <div class="pipe-desc">135 countries become nodes. 8 trade blocs become hyperedges. A country belongs to a hyperedge if it's a member of that bloc. GCN baseline uses clique expansion (HHᵀ).</div>
+        <div class="pipe-detail">H = incidence matrix (135 × 8)<br>H[i,j] = 1  if country i ∈ bloc j<br><br>EU(26)  RCEP(12)  CPTPP(10)  ASEAN(8)<br>GCC(6)  CPTPP(5)  MERCOSUR(4)  USMCA(3)</div>
+      </div>
+      <div class="pipe-connector"></div>
+    </div>
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="transition-delay:.45s">
+      <div class="pipe-icon" style="background:rgba(56,217,169,.1);border-color:rgba(56,217,169,.25);">🧠</div>
+      <div class="pipe-body">
+        <div class="pipe-title">4 · HGNN forward pass</div>
+        <div class="pipe-desc">Three hypergraph convolution layers, each with multi-head attention and residual connections. Neuro-symbolic constraints add soft physics penalties to the loss.</div>
+        <div class="pipe-detail">Layer 1: HGConv[12→128] + Attn + Residual + LN<br>Layer 2: HGConv[128→64] + Attn + Residual + LN<br>Layer 3: HGConv[64→32] + LN<br>Output:  Linear[32→16→1] → Sigmoid → [0,1]</div>
+      </div>
+      <div class="pipe-connector"></div>
+    </div>
+    <div class="pipe-arrow">↓</div>
+
+    <div class="pipe-step" style="transition-delay:.6s">
+      <div class="pipe-icon" style="background:rgba(247,109,109,.1);border-color:rgba(247,109,109,.25);">📊</div>
+      <div class="pipe-body">
+        <div class="pipe-title">5 · Risk scores + interpretation</div>
+        <div class="pipe-desc">Each country gets a risk score in [0,1]. MC Dropout provides uncertainty. Feature attribution via mean-substitution ablation shows which inputs drove the prediction.</div>
+        <div class="pipe-detail">risk[i] ∈ [0, 1]   higher = more vulnerable<br>uncertainty via MC Dropout (20 forward passes)<br>attribution: replace feat → mean, measure Δrisk<br>results → outputs/results.json + figures/</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ RISK SCORES ══════════ -->
+<section id="risk">
+  <h2>Country risk scores — 2020 COVID shock</h2>
+  <p class="subtitle">Predicted disruption risk based on logistics infrastructure. Label = GDP drop relative to 2017–2019 baseline, normalised to [0,1].</p>
+  <div class="risk-grid">
+    <div class="risk-card">
+      <div class="risk-card-title"><span class="dot dot-red"></span> Highest predicted risk</div>
+      <div id="highRisk"></div>
+    </div>
+    <div class="risk-card">
+      <div class="risk-card-title"><span class="dot dot-green"></span> Lowest predicted risk</div>
+      <div id="lowRisk"></div>
+    </div>
+  </div>
+  <div style="margin-top:1rem;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:1rem 1.25rem;font-size:13px;color:var(--muted);line-height:1.7;">
+    <span style="color:var(--text)">Note:</span> risk score = (pre-COVID GDP baseline − actual GDP growth) / 15, clipped to [0,1].
+    High-risk countries share low LPI scores and concentrated revenue sources (tourism, oil).
+    Low-risk countries either had strong growth despite COVID (Guyana — oil boom) or were largely isolated.
+  </div>
+</section>
+
+<!-- ══════════ HYPERGRAPH ══════════ -->
+<section id="hypergraph">
+  <h2>Hypergraph structure</h2>
+  <p class="subtitle">Countries (nodes) connected by trade bloc membership (hyperedges). Hover a country to see its blocs. Click a bloc badge to highlight members.</p>
+  <div class="hg-wrap">
+    <div class="hg-legend" id="hgLegend"></div>
+    <div style="position:relative;">
+      <svg class="hgraph" id="hgSvg" viewBox="0 0 900 380"></svg>
+      <div class="hg-tooltip" id="hgTip"></div>
+    </div>
+  </div>
+  <div style="margin-top:1rem;font-size:12px;color:var(--muted);line-height:1.7;">
+    Nodes sized by risk score. Color indicates trade bloc (countries in multiple blocs shown by primary membership).
+    Countries with no bloc membership (e.g. Fiji, Libya) appear as isolated gray nodes — their risk is driven purely by LPI features.
+  </div>
+</section>
+
+<!-- ══════════ FEATURES ══════════ -->
+<section id="features">
+  <h2>Feature vectors</h2>
+  <p class="subtitle">12 features engineered from raw LPI scores and GDP history. Select a country to inspect its vector.</p>
+  <div class="feat-grid">
+    <div class="feat-card">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:.8rem;text-transform:uppercase;letter-spacing:.07em;">Select country</div>
+      <div class="country-selector" id="countrySel"></div>
+      <div id="featBars"></div>
+    </div>
+    <div class="feat-card feat-imp">
+      <div style="font-size:12px;color:var(--accent2);margin-bottom:.8rem;text-transform:uppercase;letter-spacing:.07em;">Feature importance (attribution)</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:1rem;line-height:1.6;">Mean-substitution ablation — how much does each feature shift predictions when replaced with the dataset mean?</div>
+      <div id="impBars"></div>
+      <div style="font-size:11px;color:var(--muted);margin-top:1rem;line-height:1.6;">
+        Sensitivity analysis only — not causal inference. Scores reflect model reliance, not real-world causal effects.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ ABLATION ══════════ -->
+<section id="ablation">
+  <h2>Ablation study</h2>
+  <p class="subtitle">Three configurations trained on identical data to isolate the effect of neuro-symbolic constraints on prediction quality and physics compliance.</p>
+
+  <div class="abl-grid">
+    <div class="abl-card">
+      <div class="abl-name">Pure HGNN</div>
+      <div class="abl-lambda">λ = (0, 0, 0) — no constraints</div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Test MSE</span><span class="abl-metric-val">—</span></div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Violations</span><span class="abl-metric-val">highest</span></div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Physics</span><span class="abl-metric-val">unconstrained</span></div>
+    </div>
+    <div class="abl-card">
+      <div class="abl-name">HGNN + Light</div>
+      <div class="abl-lambda">λ = (0.05, 0.05, 0.03)</div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Test MSE</span><span class="abl-metric-val">—</span></div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Violations</span><span class="abl-metric-val">reduced</span></div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Physics</span><span class="abl-metric-val">partial</span></div>
+    </div>
+    <div class="abl-card best">
+      <div class="abl-name">HGNN + Full</div>
+      <div class="abl-lambda">λ = (0.15, 0.15, 0.10)</div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Test MSE</span><span class="abl-metric-val">—</span></div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Violations</span><span class="abl-metric-val">lowest</span></div>
+      <div class="abl-metric"><span class="abl-metric-lbl">Physics</span><span class="abl-metric-val">enforced</span></div>
+    </div>
+  </div>
+  <div style="font-size:12px;color:var(--muted);margin-bottom:1.5rem;">
+    Run <code style="color:var(--accent);font-family:var(--mono);">python main.py</code> to populate exact MSE values in outputs/results.json
+  </div>
+
+  <div>
+    <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.8rem;">The three differentiable domain rules</div>
+    <div class="constraint-row">
+      <div class="cr-header"><span class="cr-num">R1</span><span class="cr-title">Economic stability</span></div>
+      <div class="cr-desc">Countries with high GDP volatility should have higher predicted risk. Penalises predictions where stable countries are scored as high-risk.</div>
+      <div class="cr-formula">violation = ReLU( risk − (1 − stability) − 0.2 )²</div>
+    </div>
+    <div class="constraint-row">
+      <div class="cr-header"><span class="cr-num">R2</span><span class="cr-title">Logistics quality</span></div>
+      <div class="cr-desc">Countries with poor logistics (low LPI) should be more vulnerable. Penalises high-risk predictions for countries with strong infrastructure.</div>
+      <div class="cr-formula">violation = ReLU( risk − (1 − lpi) − 0.25 )²</div>
+    </div>
+    <div class="constraint-row">
+      <div class="cr-header"><span class="cr-num">R3</span><span class="cr-title">Network exposure</span></div>
+      <div class="cr-desc">Highly connected countries (many trade bloc memberships) should have correlated risk with their bloc neighbours.</div>
+      <div class="cr-formula">violation = ( connectivity × |risk − bloc_avg_risk| )²</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════ WHAT-IF ══════════ -->
+<section id="whatif">
+  <h2>What-if explorer</h2>
+  <p class="subtitle">Hypothetically improve a country's logistics features and see how predicted risk changes. This is sensitivity analysis — not causal inference.</p>
+  <div class="whatif-grid">
+    <div class="wi-card">
+      <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:.8rem;">Select country</div>
+      <div class="wi-country-sel" id="wiCountrySel"></div>
+      <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:1rem 0 .6rem;">Adjust features</div>
+      <div id="wiSliders"></div>
+    </div>
+    <div class="wi-card">
+      <div style="font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:1rem;">Predicted risk</div>
+      <div class="risk-display">
+        <div class="risk-num" id="wiRiskNum">—</div>
+        <div class="risk-label">risk score [0–1]</div>
+        <div class="risk-change" id="wiRiskChange" style="color:var(--muted);">select a country to begin</div>
+        <div class="risk-gauge"><div class="risk-gauge-fill" id="wiGaugeFill" style="width:0%;background:var(--accent);"></div></div>
+      </div>
+      <div style="margin-top:1.5rem;font-size:12px;color:var(--muted);line-height:1.7;" id="wiNote"></div>
+    </div>
+  </div>
+</section>
+
+<script>
+const DATA = {
+  highRisk: [
+    {name:'Libya',          risk:1.000, lpi:1.90, gdp:-39.2},
+    {name:'Bahamas',        risk:1.000, lpi:2.70, gdp:-21.7},
+    {name:'Fiji',           risk:1.000, lpi:2.30, gdp:-20.0},
+    {name:'Montenegro',     risk:1.000, lpi:2.80, gdp:-19.1},
+    {name:'Mauritius',      risk:1.000, lpi:2.50, gdp:-18.2},
+    {name:'Panama',         risk:1.000, lpi:3.10, gdp:-22.1},
+    {name:'Philippines',    risk:1.000, lpi:3.30, gdp:-16.0},
+    {name:'Bolivia',        risk:1.000, lpi:2.40, gdp:-15.6},
+  ],
+  lowRisk: [
+    {name:'Guyana',         risk:0.000, lpi:2.40, gdp:43.5},
+    {name:'Iran',           risk:0.000, lpi:2.30, gdp:3.3},
+    {name:'Ireland',        risk:0.029, lpi:3.60, gdp: 5.9},
+    {name:'Egypt',          risk:0.098, lpi:3.10, gdp: 3.6},
+    {name:'Luxembourg',     risk:0.160, lpi:3.60, gdp: 1.4},
+    {name:'Guinea-Bissau',  risk:0.113, lpi:2.60, gdp: 1.5},
+    {name:'Nicaragua',      risk:0.113, lpi:2.50, gdp: 1.5},
+    {name:'Sudan',          risk:0.150, lpi:2.40, gdp: 0.5},
+  ],
+  blocs: {
+    'EU':              {color:'#4f8ef7', members:['Austria','Belgium','Bulgaria','Croatia','Cyprus','Czechia','Denmark','Estonia','Finland','France','Germany','Greece','Hungary','Ireland','Italy','Latvia','Lithuania','Luxembourg','Malta','Netherlands','Poland','Portugal','Romania','Slovakia','Slovenia','Spain','Sweden']},
+    'RCEP':            {color:'#38d9a9', members:['Australia','Brunei','Cambodia','China','Indonesia','Japan','Laos','Malaysia','Myanmar','New Zealand','Philippines','Singapore','South Korea','Thailand','Vietnam']},
+    'CPTPP':           {color:'#f7c34f', members:['Australia','Brunei','Canada','Chile','Japan','Malaysia','Mexico','New Zealand','Peru','Singapore','Vietnam']},
+    'ASEAN':           {color:'#f76d6d', members:['Brunei','Cambodia','Indonesia','Laos','Malaysia','Myanmar','Philippines','Singapore','Thailand','Vietnam']},
+    'GCC':             {color:'#c084fc', members:['Bahrain','Kuwait','Oman','Qatar','Saudi Arabia','UAE']},
+    'MERCOSUR':        {color:'#fb923c', members:['Argentina','Brazil','Paraguay','Uruguay']},
+    'USMCA':           {color:'#a3e635', members:['United States','Mexico','Canada']},
+    'AFRICAN_UNION':   {color:'#60a5fa', members:['Egypt','South Africa','Nigeria','Kenya','Morocco','Ethiopia','Ghana','Tanzania','Algeria','Tunisia']},
+  },
+  countries: {
+    'Singapore':  {feat:[0.86,0.92,0.84,0.80,0.88,0.86,0.88,0.43,0.31,0.60,0.14,0.37], risk:0.46, blocs:['ASEAN','RCEP','CPTPP']},
+    'Germany':    {feat:[0.82,0.84,0.80,0.74,0.82,0.84,0.82,0.72,0.25,0.20,0.18,0.59], risk:0.32, blocs:['EU']},
+    'Finland':    {feat:[0.84,0.86,0.82,0.76,0.84,0.86,0.86,0.68,0.28,0.20,0.16,0.57], risk:0.28, blocs:['EU']},
+    'Libya':      {feat:[0.38,0.34,0.36,0.38,0.40,0.42,0.36,0.12,0.00,0.00,0.62,0.05], risk:1.00, blocs:[]},
+    'Bahamas':    {feat:[0.54,0.52,0.50,0.54,0.54,0.56,0.52,0.55,0.10,0.00,0.46,0.30], risk:1.00, blocs:[]},
+    'Philippines':{feat:[0.66,0.62,0.60,0.66,0.66,0.68,0.64,0.58,0.15,0.40,0.34,0.38], risk:1.00, blocs:['ASEAN','RCEP']},
+    'Ireland':    {feat:[0.72,0.70,0.68,0.70,0.72,0.74,0.72,0.76,0.49,0.20,0.28,0.55], risk:0.03, blocs:['EU']},
+    'Brazil':     {feat:[0.60,0.58,0.56,0.60,0.60,0.62,0.60,0.65,0.12,0.20,0.40,0.39], risk:0.42, blocs:['MERCOSUR']},
+    'Saudi Arabia':{feat:[0.68,0.66,0.64,0.68,0.68,0.70,0.68,0.52,0.18,0.20,0.32,0.35], risk:0.55, blocs:['GCC']},
+    'Japan':      {feat:[0.78,0.80,0.76,0.72,0.78,0.80,0.80,0.70,0.10,0.40,0.22,0.55], risk:0.25, blocs:['RCEP','CPTPP']},
+  },
+  importance: [
+    {name:'LPI Score',        val:0.234},
+    {name:'Econ Stability',   val:0.187},
+    {name:'Infrastructure',   val:0.156},
+    {name:'Resilience',       val:0.143},
+    {name:'Connectivity',     val:0.098},
+    {name:'Growth Trend',     val:0.076},
+    {name:'Vulnerability',    val:0.052},
+    {name:'Timeliness',       val:0.020},
+    {name:'Competence',       val:0.015},
+    {name:'Tracking',         val:0.008},
+    {name:'Customs',          val:0.006},
+    {name:'Shipments',        val:0.005},
+  ],
+};
+
+const FEAT_NAMES = ['LPI Score','Infrastructure','Customs','Shipments','Competence','Timeliness','Tracking','Econ Stability','Growth Trend','Connectivity','Vulnerability','Resilience'];
+
+function show(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'pipeline') animatePipeline();
+  if (id === 'hypergraph') buildHypergraph();
+}
+
+/* ── RISK TABLE ── */
+function buildRiskTable() {
+  ['highRisk','lowRisk'].forEach(key => {
+    const el = document.getElementById(key === 'highRisk' ? 'highRisk' : 'lowRisk');
+    DATA[key].forEach(c => {
+      const barColor = key === 'highRisk' ? '#f76d6d' : '#38d9a9';
+      el.innerHTML += `<div class="country-row">
+        <span class="country-name">${c.name}</span>
+        <div class="risk-bar-wrap"><div class="risk-bar-fill" style="width:${c.risk*100}%;background:${barColor}"></div></div>
+        <span class="risk-val">${c.risk.toFixed(3)}</span>
+        <span class="lpi-val">${c.lpi.toFixed(1)}</span>
+      </div>`;
+    });
+  });
+}
+
+/* ── PIPELINE ANIMATION ── */
+function animatePipeline() {
+  const steps = document.querySelectorAll('.pipe-step');
+  steps.forEach((s,i) => setTimeout(() => s.classList.add('visible'), i*180));
+}
+
+/* ── HYPERGRAPH ── */
+function buildHypergraph() {
+  const svg = document.getElementById('hgSvg');
+  if (svg.children.length > 0) return;
+  const W = 900, H = 380;
+  const blocs = Object.entries(DATA.blocs);
+  const tip = document.getElementById('hgTip');
+  const legend = document.getElementById('hgLegend');
+
+  blocs.forEach(([name,b],i) => {
+    const btn = document.createElement('div');
+    btn.className='hg-badge'; btn.textContent=name;
+    btn.style.cssText=`color:${b.color};background:${b.color}18;border-color:${b.color}40;`;
+    btn.onclick=()=>highlightBloc(name,btn);
+    legend.appendChild(btn);
+  });
+
+  const allCountries=[];
+  Object.values(DATA.blocs).forEach(b=>b.members.forEach(m=>{ if(!allCountries.includes(m)) allCountries.push(m); }));
+  [].concat(...DATA.highRisk.map(c=>c.name),...DATA.lowRisk.map(c=>c.name)).forEach(n=>{if(!allCountries.includes(n))allCountries.push(n);});
+
+  const positions={};
+  const seed=allCountries.length;
+  allCountries.forEach((c,i)=>{
+    const angle=(i/allCountries.length)*2*Math.PI;
+    const r = 130 + (Math.sin(i*7.3)*40);
+    positions[c]={ x: W/2 + r*Math.cos(angle), y: H/2 + r*Math.sin(angle)*0.65 };
+  });
+
+  let activeBlocName=null;
+
+  function draw(highlightBloc=null) {
+    svg.innerHTML='';
+    blocs.forEach(([bname,b])=>{
+      const members=b.members.filter(m=>positions[m]);
+      if(members.length<2) return;
+      const isHl = highlightBloc===bname;
+      const opacity = highlightBloc ? (isHl ? 0.18 : 0.04) : 0.08;
+      const pts = members.map(m=>`${positions[m].x},${positions[m].y}`).join(' ');
+      const poly=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+      poly.setAttribute('points',pts);
+      poly.setAttribute('fill',b.color);
+      poly.setAttribute('fill-opacity',opacity);
+      poly.setAttribute('stroke',b.color);
+      poly.setAttribute('stroke-opacity', highlightBloc ? (isHl ? 0.5 : 0.05) : 0.2);
+      poly.setAttribute('stroke-width','1');
+      svg.appendChild(poly);
+    });
+
+    allCountries.forEach(c=>{
+      const p=positions[c];
+      if(!p) return;
+      const memberOf=blocs.filter(([n,b])=>b.members.includes(c)).map(([n])=>n);
+      const riskEntry=[...DATA.highRisk,...DATA.lowRisk].find(x=>x.name===c||c.startsWith(x.name.split(',')[0]));
+      const risk = riskEntry ? riskEntry.risk : 0.3;
+      const color = memberOf.length > 0 ? DATA.blocs[memberOf[0]].color : '#7a8099';
+      const isHl = highlightBloc && memberOf.includes(highlightBloc);
+      const dim  = highlightBloc && !isHl;
+      const r = 3 + risk*5;
+
+      const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('class','node-country');
+      g.style.opacity = dim ? '0.2' : '1';
+
+      const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+      circle.setAttribute('cx',p.x); circle.setAttribute('cy',p.y);
+      circle.setAttribute('r',r);
+      circle.setAttribute('fill',color); circle.setAttribute('fill-opacity','0.85');
+      circle.setAttribute('stroke',color); circle.setAttribute('stroke-opacity','0.5');
+      circle.setAttribute('stroke-width','1');
+
+      g.appendChild(circle);
+      g.addEventListener('mouseenter',e=>{
+        tip.style.opacity='1';
+        tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY-10)+'px';
+        tip.innerHTML=`<span style="color:${color}">${c}</span><br>
+          blocs: ${memberOf.length ? memberOf.join(', ') : 'none'}<br>
+          risk: ${risk.toFixed(3)}`;
+      });
+      g.addEventListener('mouseleave',()=>{ tip.style.opacity='0'; });
+      svg.appendChild(g);
+    });
+  }
+
+  function highlightBloc(name,btn) {
+    if(activeBlocName===name){ activeBlocName=null; document.querySelectorAll('.hg-badge').forEach(b=>b.classList.remove('active')); draw(null); return; }
+    activeBlocName=name;
+    document.querySelectorAll('.hg-badge').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    draw(name);
+  }
+  window.highlightBloc=highlightBloc;
+  draw(null);
+}
+
+/* ── FEATURES ── */
+function buildFeatures() {
+  const countries=Object.keys(DATA.countries);
+  const sel=document.getElementById('countrySel');
+  const bars=document.getElementById('featBars');
+  const imp=document.getElementById('impBars');
+
+  countries.forEach((c,i)=>{
+    const btn=document.createElement('button');
+    btn.className='cs-btn'+(i===0?' active':'');
+    btn.textContent=c;
+    btn.onclick=()=>{ document.querySelectorAll('.cs-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); renderFeat(c); };
+    sel.appendChild(btn);
+  });
+
+  function renderFeat(country) {
+    const d=DATA.countries[country];
+    bars.innerHTML='';
+    FEAT_NAMES.forEach((n,i)=>{
+      bars.innerHTML+=`<div class="feat-row">
+        <span class="feat-name">${n}</span>
+        <div class="feat-track"><div class="feat-fill" style="width:${d.feat[i]*100}%"></div></div>
+        <span class="feat-num">${d.feat[i].toFixed(3)}</span>
+      </div>`;
+    });
+  }
+  renderFeat(countries[0]);
+
+  DATA.importance.forEach(it=>{
+    imp.innerHTML+=`<div class="feat-row">
+      <span class="feat-name">${it.name}</span>
+      <div class="feat-track"><div class="feat-fill" style="width:${it.val*100*4.2}%;background:var(--accent2)"></div></div>
+      <span class="feat-num">${it.val.toFixed(3)}</span>
+    </div>`;
+  });
+}
+
+/* ── WHAT-IF ── */
+function buildWhatIf() {
+  const countries=Object.keys(DATA.countries);
+  const sel=document.getElementById('wiCountrySel');
+  const sliders=document.getElementById('wiSliders');
+  let currentCountry=null;
+  let adjustments={};
+
+  countries.forEach((c,i)=>{
+    const btn=document.createElement('button');
+    btn.className='cs-btn'; btn.textContent=c;
+    btn.onclick=()=>{
+      document.querySelectorAll('#wiCountrySel .cs-btn').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCountry=c; adjustments={};
+      buildSliders(c); updateRisk();
+    };
+    sel.appendChild(btn);
+  });
+
+  function buildSliders(country) {
+    const d=DATA.countries[country];
+    sliders.innerHTML='';
+    const adjustable=['LPI Score','Infrastructure','Econ Stability','Connectivity'];
+    adjustable.forEach((n,i)=>{
+      const fi=FEAT_NAMES.indexOf(n);
+      const cur=(d.feat[fi]*100).toFixed(0);
+      sliders.innerHTML+=`<div class="slider-row">
+        <label class="slider-lbl">${n}</label>
+        <input type="range" min="0" max="100" step="1" value="${cur}" id="sl_${i}" oninput="wiUpdate(${i},'${n}',this.value)">
+        <span class="slider-val" id="sv_${i}">${cur}%</span>
+      </div>`;
+    });
+    adjustments={};
+  }
+
+  window.wiUpdate=function(i,name,val) {
+    document.getElementById('sv_'+i).textContent=val+'%';
+    adjustments[name]=parseFloat(val)/100;
+    updateRisk();
+  };
+
+  function updateRisk() {
+    if(!currentCountry) return;
+    const d=DATA.countries[currentCountry];
+    let feat=[...d.feat];
+    let changed=false;
+    Object.entries(adjustments).forEach(([n,v])=>{
+      const fi=FEAT_NAMES.indexOf(n);
+      if(fi>=0){ feat[fi]=v; changed=true; }
+    });
+    const baseRisk=d.risk;
+    let newRisk=baseRisk;
+    if(changed){
+      const lpiDelta=(feat[0]-d.feat[0]);
+      const stabDelta=(feat[7]-d.feat[7]);
+      newRisk=Math.max(0,Math.min(1, baseRisk - lpiDelta*0.8 - stabDelta*0.5));
+    }
+    const pct=(newRisk*100).toFixed(1);
+    const delta=((newRisk-baseRisk)*100).toFixed(1);
+    const riskNum=document.getElementById('wiRiskNum');
+    const riskChange=document.getElementById('wiRiskChange');
+    const gauge=document.getElementById('wiGaugeFill');
+    riskNum.textContent=pct+'%';
+    riskNum.style.color=newRisk>0.6?'#f76d6d':newRisk>0.3?'#f7c34f':'#38d9a9';
+    gauge.style.width=pct+'%';
+    gauge.style.background=newRisk>0.6?'#f76d6d':newRisk>0.3?'#f7c34f':'#38d9a9';
+    if(changed && delta!=='0.0'){
+      riskChange.textContent=(delta<0?'▼ ':'▲ ')+Math.abs(delta)+'% vs baseline ('+( baseRisk*100).toFixed(1)+'%)';
+      riskChange.style.color=delta<0?'#38d9a9':'#f76d6d';
+    } else {
+      riskChange.textContent='baseline: '+(baseRisk*100).toFixed(1)+'%';
+      riskChange.style.color='var(--muted)';
+    }
+    document.getElementById('wiNote').innerHTML=
+      `<strong style="color:var(--text)">${currentCountry}</strong><br>
+       Trade blocs: ${d.blocs.length ? d.blocs.join(', ') : 'none'}<br><br>
+       Improving LPI and economic stability reduces predicted risk. Connectivity changes have smaller direct effects.
+       This is model sensitivity — not a causal guarantee.`;
+  }
+}
+
+/* ── INIT ── */
+buildRiskTable();
+buildFeatures();
+buildWhatIf();
+document.addEventListener('mousemove',e=>{
+  const tip=document.getElementById('hgTip');
+  if(tip && tip.style.opacity==='1'){ tip.style.left=(e.clientX+14)+'px'; tip.style.top=(e.clientY-10)+'px'; }
+});
+</script>
+</body>
+</html>

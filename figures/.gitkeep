@@ -1,0 +1,2 @@
+# This folder is populated when you run: python main.py
+# Output: training_curves.png, feature_importance.png

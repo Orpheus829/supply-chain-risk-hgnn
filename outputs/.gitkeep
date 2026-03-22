@@ -1,0 +1,2 @@
+# This folder is populated when you run: python main.py
+# Output: results.json — all metrics, training history, ablation results
